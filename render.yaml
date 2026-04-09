@@ -6,15 +6,15 @@ services:
     name: wallet-backend
     env: python
     plan: free
-    region: ohio # Change to your preferred region if needed
+    region: ohio
     rootDir: wallet-dashboard/backend
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT
     envVars:
       - key: ETHERSCAN_API_KEY
-        sync: false # User will set this in Render dashboard
+        sync: false
       - key: JWT_SECRET
-        generateValue: true # Render will generate a random secret
+        generateValue: true
       - key: DEMO_USERNAME
         value: demo
       - key: DEMO_PASSWORD
@@ -23,15 +23,16 @@ services:
         value: "60"
 
   # ---------------------------------------------------------------------------
-  # 2. WALLET FRONTEND (React / Vite / Static)
+  # 2. WALLET FRONTEND (React / Vite / Static Site)
   # ---------------------------------------------------------------------------
-  - type: static
+  - type: web
     name: wallet-frontend
     env: static
-    plan: free
+    # No 'plan: free' here, Static Sites are free and sometimes the field
+    # causes validation errors when combined with 'env: static'.
     rootDir: wallet-dashboard/frontend
     buildCommand: npm install && npm run build
-    publishPath: dist
+    staticPublishPath: dist
     routes:
       - type: rewrite
         source: /*
