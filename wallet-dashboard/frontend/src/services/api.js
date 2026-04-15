@@ -87,13 +87,22 @@ const _request = async (url, options = {}) => {
   if (!response.ok) {
     let detail = response.statusText
     try {
-      const errBody = await response.json()
-      detail = errBody.detail || errBody.message || detail
+      const errText = await response.text()
+      if (errText) {
+        const errBody = JSON.parse(errText)
+        detail = errBody.detail || errBody.message || detail
+      }
     } catch (_) { /* ignore parse error */ }
     throw new ApiError(`Request failed (${response.status}): ${detail}`, response.status)
   }
 
-  return response.json()
+  const text = await response.text()
+  try {
+    return text ? JSON.parse(text) : {}
+  } catch (parseErr) {
+    console.error('[api] Failed to parse JSON response:', text)
+    throw new ApiError(`Invalid response format: ${parseErr.message}`, response.status)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -126,7 +135,15 @@ export const api = {
       throw new ApiError('Invalid username or password.', response.status)
     }
 
-    const data = await response.json()
+    const text = await response.text()
+    let data;
+    try {
+      data = text ? JSON.parse(text) : {}
+    } catch (parseErr) {
+      console.error('[api] Login response is not valid JSON:', text)
+      throw new ApiError('Invalid response from server.', 500)
+    }
+    
     if (!data?.access_token) {
       throw new ApiError('No token returned by server.', 500)
     }
