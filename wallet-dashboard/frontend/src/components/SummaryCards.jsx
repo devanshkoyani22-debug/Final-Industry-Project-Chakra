@@ -4,7 +4,7 @@ import { CardSkeleton } from './ui/Skeleton'
 
 export default function SummaryCards({ data, loading, error }) {
   // Calculate unique connected wallets from transactions
-  const connectedWallets = data
+  const connectedWallets = data && Array.isArray(data.transactions)
     ? new Set(data.transactions.flatMap((tx) => [tx.from, tx.to].filter(Boolean))).size
     : null
 
