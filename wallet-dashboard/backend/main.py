@@ -303,7 +303,6 @@ async def login(request: Request):
 async def analyze(
     input_value: str,
     hops: int = 1,
-    current_user: str = Depends(get_current_user),
 ):
     """Backwards-compatible analysis endpoint."""
     cleaned = _sanitize_and_validate_address(input_value)
@@ -321,7 +320,6 @@ async def wallet_dashboard(
     address: str = Query(..., description="Ethereum wallet address"),
     hops: int = Query(1, ge=0, le=3),
     limit: int = Query(5, ge=1, le=20),
-    current_user: str = Depends(get_current_user),
 ):
     """Returns wallet summary (balance, smart contract status) + transactions."""
     cleaned = _sanitize_and_validate_address(address)
@@ -339,7 +337,6 @@ async def wallet_dashboard(
 @app.post("/api/wallet/analyze")
 async def analyze_wallet_post(
     payload: WalletAnalyzeRequest,
-    current_user: str = Depends(get_current_user),
 ):
     """
     Primary API endpoint for frontend wallet analysis.

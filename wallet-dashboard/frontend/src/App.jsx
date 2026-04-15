@@ -4,8 +4,7 @@ import Navbar from './components/Navbar'
 import Dashboard from './components/Dashboard'
 import GraphVisualization from './components/GraphVisualization'
 import LandingPage from './components/LandingPage'
-import Login from './components/Login'
-import { api, ApiError, getAuthToken, clearAuthToken } from './services/api'
+import { api, ApiError } from './services/api'
 
 function App() {
   const [activeView, setActiveView] = useState('landing')
@@ -18,20 +17,12 @@ function App() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const [token, setToken] = useState(null)
 
   const navigate = (nextPath) => {
     if (nextPath === path) return
     window.history.pushState({}, '', nextPath)
     setPath(nextPath)
   }
-
-  useEffect(() => {
-    const existingToken = getAuthToken()
-    if (existingToken) {
-      setToken(existingToken)
-    }
-  }, [])
 
   useEffect(() => {
     const handlePopstate = () => {
@@ -50,15 +41,6 @@ function App() {
       setActiveView('landing')
     }
   }, [path])
-
-  // Route guard: protect dashboard/graph, redirect login appropriately
-  useEffect(() => {
-    if (!token && (path === '/dashboard' || path === '/graph')) {
-      navigate('/login')
-    } else if (token && path === '/login') {
-      navigate('/dashboard')
-    }
-  }, [token, path])
 
   const fetchWallet = async () => {
     if (!address || !address.trim()) {
@@ -93,21 +75,7 @@ function App() {
 
   const renderContent = () => {
     // PUBLIC ROUTES
-    if (path === '/login') {
-      return (
-        <Login
-          onLoginSuccess={(newToken) => {
-            setToken(newToken)
-            navigate('/dashboard')
-          }}
-        />
-      )
-    }
-
     if (path === '/dashboard') {
-      if (!token) {
-        return null
-      }
       return (
         <Dashboard
           address={address}
@@ -127,9 +95,6 @@ function App() {
     }
 
     if (path === '/graph') {
-      if (!token) {
-        return null
-      }
       return (
         <GraphVisualization
           data={data}
@@ -142,17 +107,13 @@ function App() {
     return (
       <LandingPage
         onEnterDashboard={() => {
-          if (token) {
-            navigate('/dashboard')
-          } else {
-            navigate('/login')
-          }
+          navigate('/dashboard')
         }}
       />
     )
   }
 
-  const showShell = token && (path === '/dashboard' || path === '/graph')
+  const showShell = path === '/dashboard' || path === '/graph'
 
   return (
     <div className="min-h-screen bg-background flex" data-testid="app-container">
@@ -160,7 +121,6 @@ function App() {
         <Sidebar
           activeView={activeView === 'graph' ? 'dashboard' : activeView}
           setActiveView={(id) => {
-            if (!token) return
             if (id === 'dashboard' || id === 'wallet-analysis' || id === 'transaction-explorer' || id === 'risk-monitor') {
               navigate('/dashboard')
             } else {
@@ -183,8 +143,6 @@ function App() {
             setNetwork={setNetwork}
             onSearch={fetchWallet}
             onLogout={() => {
-              clearAuthToken()
-              setToken(null)
               setData(null)
               setError(null)
               navigate('/')

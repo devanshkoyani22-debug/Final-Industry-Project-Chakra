@@ -41,16 +41,8 @@ export const clearAuthToken = () => {
 }
 
 // ---------------------------------------------------------------------------
-// Global 401 handler — redirects to /login when token is missing or expired
+// 401 handler removed
 // ---------------------------------------------------------------------------
-
-const _handle401 = () => {
-  console.warn('[api] 401 Unauthorized — clearing token and redirecting to /login')
-  clearAuthToken()
-  if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-    window.location.href = '/login'
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Error class
@@ -89,15 +81,6 @@ const _request = async (url, options = {}) => {
     throw new ApiError(
       `Network error — is the backend running at ${API_BASE_URL}? (${networkErr.message})`,
       0
-    )
-  }
-
-  // Global 401 handler
-  if (response.status === 401) {
-    _handle401()
-    throw new ApiError(
-      'Session expired or not authenticated. Please log in again.',
-      401
     )
   }
 
