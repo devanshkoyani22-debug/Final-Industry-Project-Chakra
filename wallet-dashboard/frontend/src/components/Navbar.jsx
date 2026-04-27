@@ -1,6 +1,6 @@
-import { Search, ChevronDown, Moon, User } from 'lucide-react'
+import { Search, ChevronDown, Moon, Sun, User } from 'lucide-react'
 
-export default function Navbar({ address, setAddress, network, setNetwork, onSearch, onLogout }) {
+export default function Navbar({ address, setAddress, network, setNetwork, onSearch, onLogout, theme, onToggleTheme }) {
   const networks = ['Ethereum', 'Bitcoin', 'Polygon']
 
   return (
@@ -50,10 +50,16 @@ export default function Navbar({ address, setAddress, network, setNetwork, onSea
 
         {/* Dark Mode Toggle */}
         <button
+          onClick={onToggleTheme}
           className="p-2 rounded-lg hover:bg-border transition-colors"
           data-testid="dark-mode-toggle"
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         >
-          <Moon size={20} className="text-textSecondary" />
+          {theme === 'dark' ? (
+            <Sun size={20} className="text-textSecondary" />
+          ) : (
+            <Moon size={20} className="text-textSecondary" />
+          )}
         </button>
 
         {/* Profile / Logout */}

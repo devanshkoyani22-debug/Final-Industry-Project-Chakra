@@ -8,6 +8,12 @@ import { api, ApiError } from './services/api'
 
 function App() {
   const [activeView, setActiveView] = useState('landing')
+  const [dashboardSection, setDashboardSection] = useState('dashboard')
+  const [theme, setTheme] = useState(() => {
+    const savedTheme = window.localStorage.getItem('chakra-theme')
+    if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme
+    return 'dark'
+  })
   const [path, setPath] = useState(window.location.pathname || '/')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [address, setAddress] = useState('')
@@ -41,6 +47,11 @@ function App() {
       setActiveView('landing')
     }
   }, [path])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    window.localStorage.setItem('chakra-theme', theme)
+  }, [theme])
 
   const fetchWallet = async () => {
     if (!address || !address.trim()) {
@@ -78,6 +89,7 @@ function App() {
     if (path === '/dashboard') {
       return (
         <Dashboard
+          activeSection={dashboardSection}
           address={address}
           setAddress={setAddress}
           hops={hops}
@@ -119,9 +131,10 @@ function App() {
     <div className="min-h-screen bg-background flex" data-testid="app-container">
       {showShell && (
         <Sidebar
-          activeView={activeView === 'graph' ? 'dashboard' : activeView}
+          activeView={dashboardSection}
           setActiveView={(id) => {
-            if (id === 'dashboard' || id === 'wallet-analysis' || id === 'transaction-explorer' || id === 'risk-monitor') {
+            setDashboardSection(id)
+            if (id === 'dashboard' || id === 'wallet-analysis' || id === 'transaction-explorer' || id === 'risk-monitor' || id === 'settings') {
               navigate('/dashboard')
             } else {
               navigate('/dashboard')
@@ -142,6 +155,8 @@ function App() {
             network={network}
             setNetwork={setNetwork}
             onSearch={fetchWallet}
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             onLogout={() => {
               setData(null)
               setError(null)

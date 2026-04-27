@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { useEffect, useRef } from 'react'
 import { ArrowRightLeft, Download, Activity } from 'lucide-react'
 import SummaryCards from './SummaryCards'
 import TransactionsTable from './TransactionsTable'
@@ -7,6 +8,7 @@ import ErrorBanner from './ui/ErrorBanner'
 import EmptyState from './ui/EmptyState'
 
 export default function Dashboard({
+  activeSection,
   address,
   setAddress,
   hops,
@@ -20,6 +22,25 @@ export default function Dashboard({
   onGraph,
   onClearError,
 }) {
+  const overviewRef = useRef(null)
+  const transactionsRef = useRef(null)
+  const riskRef = useRef(null)
+  const settingsRef = useRef(null)
+
+  useEffect(() => {
+    const sectionMap = {
+      dashboard: overviewRef,
+      'wallet-analysis': overviewRef,
+      'transaction-explorer': transactionsRef,
+      'risk-monitor': riskRef,
+      settings: settingsRef,
+    }
+    const targetRef = sectionMap[activeSection]
+    if (targetRef?.current) {
+      targetRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [activeSection])
+
   return (
     <motion.div
       className="max-w-7xl mx-auto space-y-8"
@@ -38,31 +59,32 @@ export default function Dashboard({
       )}
 
       {/* Header */}
-      <div className="bg-card backdrop-blur-xl border border-border rounded-lg p-6">
-        <div className="border-b border-border pb-4 mb-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-3 h-3 bg-success rounded-full animate-pulse" data-testid="status-indicator"></div>
-              <h1 className="text-2xl font-mono font-bold text-textPrimary">
-                Real-time blockchain intelligence overview
-              </h1>
+      <div ref={overviewRef} className="bg-card backdrop-blur-xl border border-border rounded-lg p-6">
+          <div className="border-b border-border pb-4 mb-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-3 h-3 bg-success rounded-full animate-pulse" data-testid="status-indicator"></div>
+                <h1 className="text-2xl font-mono font-bold text-textPrimary">
+                  Real-time blockchain intelligence overview
+                </h1>
+              </div>
+              <button
+                className="bg-primary/10 border border-primary/20 text-primary px-4 py-2 rounded-lg flex items-center gap-2 hover:shadow-glow transition-all duration-300"
+                data-testid="export-button"
+              >
+                <Download size={16} />
+                Export
+              </button>
             </div>
-            <button
-              className="bg-primary/10 border border-primary/20 text-primary px-4 py-2 rounded-lg flex items-center gap-2 hover:shadow-glow transition-all duration-300"
-              data-testid="export-button"
-            >
-              <Download size={16} />
-              Export
-            </button>
           </div>
-        </div>
 
-        {/* Summary Cards */}
-        <SummaryCards data={data} loading={loading} error={error} />
-      </div>
+          {/* Summary Cards */}
+          <SummaryCards data={data} loading={loading} error={error} />
+        </div>
 
       {/* Transactions Table */}
       <motion.div
+        ref={transactionsRef}
         className="bg-card backdrop-blur-xl border border-border rounded-lg overflow-hidden"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -157,15 +179,24 @@ export default function Dashboard({
       </motion.div>
 
       {/* Risk & Analytics Panel */}
-      {data && data.transactions && data.transactions.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.4 }}
-        >
-          <RiskAnalyticsPanel data={data} loading={loading} />
-        </motion.div>
-      )}
+      <div ref={riskRef}>
+        {data && data.transactions && data.transactions.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.4 }}
+          >
+            <RiskAnalyticsPanel data={data} loading={loading} />
+          </motion.div>
+        )}
+      </div>
+
+      <div ref={settingsRef}>
+        <div className="bg-card backdrop-blur-xl border border-border rounded-lg p-6">
+          <h2 className="text-2xl font-mono font-bold text-textPrimary mb-2">Settings</h2>
+          <p className="text-textSecondary">Settings panel is ready for configuration options.</p>
+        </div>
+      </div>
     </motion.div>
   )
 }
