@@ -690,6 +690,9 @@ async def _process_bfs_node(
     end_block: int,
     tx_limit: int,
     depth: int = 0,
+    seed_normal: Optional[List[Dict[str, Any]]] = None,
+    seed_internal: Optional[List[Dict[str, Any]]] = None,
+    seed_token: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
     """
     Fetch and collect edge types for one BFS node.
@@ -712,14 +715,15 @@ async def _process_bfs_node(
     chunks = _make_block_chunks(start_block, end_block, BFS_CHUNK_COUNT)
 
     if depth == 0:
-        # Seed wallet: fetch all 3 types with full-history fallback.
-        # If recent window returns 0 (older/inactive wallet), retries from block 0.
-        raw_normal, raw_internal, raw_token = await asyncio.gather(
-            _fetch_with_fallback(address, "txlist", start_block, end_block, BFS_CHUNK_COUNT, "BFS normal"),
-            _fetch_with_fallback(address, "txlistinternal", start_block, end_block, BFS_CHUNK_COUNT, "BFS internal"),
-            _fetch_with_fallback(address, "tokentx", start_block, end_block, BFS_CHUNK_COUNT, "BFS token"),
-            return_exceptions=True,
-        )
+        if seed_normal is not None and seed_internal is not None and seed_token is not None:
+            raw_normal, raw_internal, raw_token = seed_normal, seed_internal, seed_token
+        else:
+            raw_normal, raw_internal, raw_token = await asyncio.gather(
+                _fetch_with_fallback(address, "txlist", start_block, end_block, BFS_CHUNK_COUNT, "BFS normal"),
+                _fetch_with_fallback(address, "txlistinternal", start_block, end_block, BFS_CHUNK_COUNT, "BFS internal"),
+                _fetch_with_fallback(address, "tokentx", start_block, end_block, BFS_CHUNK_COUNT, "BFS token"),
+                return_exceptions=True,
+            )
     else:
         # Counterparty wallet: only txlist, recent window only (speed priority)
         raw_normal = await _fetch_chunked(address, "txlist", start_block, end_block, BFS_CHUNK_COUNT, "BFS hop txlist")
@@ -776,6 +780,9 @@ async def bfs_wallet_hops(
     tx_limit: int = 10,
     min_eth_value: float = MIN_ETH_VALUE,
     latest_block: Optional[int] = None,
+    seed_normal: Optional[List[Dict[str, Any]]] = None,
+    seed_internal: Optional[List[Dict[str, Any]]] = None,
+    seed_token: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     """
     BFS traversal over wallet connections -- parallel depth-layer expansion.
@@ -832,8 +839,11 @@ async def bfs_wallet_hops(
         async def _timed_node(addr: str, depth: int):
             timeout_val = BFS_NODE_TIMEOUT if depth > 0 else 30.0
             try:
+                sn = seed_normal if depth == 0 else None
+                si = seed_internal if depth == 0 else None
+                st = seed_token if depth == 0 else None
                 return await asyncio.wait_for(
-                    _process_bfs_node(addr, start_block, end_block, tx_limit, depth),
+                    _process_bfs_node(addr, start_block, end_block, tx_limit, depth, sn, si, st),
                     timeout=timeout_val,
                 )
             except asyncio.TimeoutError:
@@ -972,23 +982,19 @@ async def ethereum_wallet_info(
         f"({end_block - start_block:,} blocks = last {RECENT_BLOCKS_WINDOW:,} blocks)"
     )
 
-    # Step 2: Fire ALL independent tasks concurrently in one gather
-    # _fetch_with_fallback: tries recent window first; falls back to block 0
-    # if no results found -- fixes older/inactive wallets transparently.
+    # Step 2: Fire primary tasks concurrently
     (
         balance,
         is_contract,
         raw_txs,
         internal_txs,
         token_txs,
-        bfs_edges,
     ) = await asyncio.gather(
         fetch_balance(address),
         is_smart_contract(address),
         _fetch_with_fallback(address, "txlist", start_block, end_block, MAX_CHUNKS, "Normal txs"),
         _fetch_with_fallback(address, "txlistinternal", start_block, end_block, MAX_CHUNKS, "Internal txs"),
         _fetch_with_fallback(address, "tokentx", start_block, end_block, MAX_CHUNKS, "Token transfers"),
-        bfs_wallet_hops(address, hops, tx_limit, latest_block=latest_block),
         return_exceptions=True,
     )
 
@@ -1003,7 +1009,17 @@ async def ethereum_wallet_info(
     raw_txs = _safe(raw_txs, [])
     internal_txs = _safe(internal_txs, [])
     token_txs = _safe(token_txs, [])
-    bfs_edges = _safe(bfs_edges, [])
+
+    # Step 3: Run BFS traversal using the already-fetched seed data
+    bfs_edges = await bfs_wallet_hops(
+        address,
+        hops,
+        tx_limit,
+        latest_block=latest_block,
+        seed_normal=raw_txs,
+        seed_internal=internal_txs,
+        seed_token=token_txs,
+    )
 
     total_elapsed = time.monotonic() - total_t0
     logger.info(
