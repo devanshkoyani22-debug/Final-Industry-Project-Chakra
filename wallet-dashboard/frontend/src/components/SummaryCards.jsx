@@ -24,28 +24,28 @@ export default function SummaryCards({ data, loading, error }) {
   const cards = [
     {
       title: 'Total Balance',
-      value: data ? `${parseFloat(data.balance || 0).toFixed(4)} ${data.currency || 'ETH'}` : null,
+      value: data && data.balance !== undefined ? `${parseFloat(data.balance || 0).toFixed(4)} ${data.currency || 'ETH'}` : null,
       icon: Wallet,
       color: 'text-success',
       testId: 'total-balance-card',
     },
     {
       title: 'Total Transactions',
-      value: data ? data.transaction_count : null,
+      value: data ? (data.transaction_count !== undefined ? data.transaction_count : (data.transactions ? data.transactions.length : 0)) : null,
       icon: Activity,
       color: 'text-primary',
       testId: 'total-transactions-card',
     },
     {
       title: 'Connected Wallets',
-      value: connectedWallets,
+      value: data ? (connectedWallets ?? 0) : null,
       icon: Users,
       color: 'text-warning',
       testId: 'connected-wallets-card',
     },
     {
       title: 'Risk Score',
-      value: calculateRiskScore(),
+      value: data && calculateRiskScore() ? calculateRiskScore() : null,
       icon: AlertTriangle,
       color: 'text-success',
       testId: 'risk-score-card',
